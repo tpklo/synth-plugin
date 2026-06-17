@@ -4,18 +4,32 @@ DuoSynthAudioProcessor::DuoSynthAudioProcessor()
     : AudioProcessor (BusesProperties()
         .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
+    synth.addSound (new SynthSound());
+    for (int i = 0; i < kNumVoices; ++i)
+    {
+        auto* v = new SynthVoice();
+        v->link (apvts);
+        synth.addVoice (v);
+    }
 }
 
-void DuoSynthAudioProcessor::prepareToPlay (double, int) {}
+void DuoSynthAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    synth.setCurrentPlaybackSampleRate (sampleRate);
+    for (int i = 0; i < synth.getNumVoices(); ++i)
+        if (auto* v = dynamic_cast<SynthVoice*> (synth.getVoice (i)))
+            v->prepare (sampleRate, samplesPerBlock, getTotalNumOutputChannels());
+}
 
 bool DuoSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
 }
 
-void DuoSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void DuoSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     buffer.clear();
+    synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 }
 
 juce::AudioProcessorEditor* DuoSynthAudioProcessor::createEditor()

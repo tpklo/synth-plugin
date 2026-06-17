@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include "Params.h"
+#include "SynthVoice.h"
 
 class DuoSynthAudioProcessor : public juce::AudioProcessor
 {
@@ -36,5 +37,8 @@ public:
     juce::AudioProcessorValueTreeState apvts { *this, nullptr, "PARAMS", Params::createParameterLayout() };
 
 private:
+    juce::Synthesiser synth;
+    static constexpr int kNumVoices = 8;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DuoSynthAudioProcessor)
 };

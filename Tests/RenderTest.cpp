@@ -66,6 +66,15 @@ int main()
         CHECK (rms (b) == 0.0f, "no notes renders silence");
     }
 
+    // Test 2: a held note produces sound
+    {
+        DuoSynthAudioProcessor p;
+        auto sig = render (p, 69 /*A4*/, 256, 16); // ~93 ms
+        juce::AudioBuffer<float> b (1, (int) sig.size());
+        for (int i = 0; i < (int) sig.size(); ++i) b.setSample (0, i, sig[i]);
+        CHECK (rms (b) > 0.01f, "held note produces audible signal");
+    }
+
     std::cout << (failures == 0 ? "ALL PASS\n" : "FAILURES\n");
     return failures;
 }
