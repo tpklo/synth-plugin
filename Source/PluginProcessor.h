@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
+#include "Params.h"
 
 class DuoSynthAudioProcessor : public juce::AudioProcessor
 {
@@ -31,6 +32,8 @@ public:
 
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
+
+    juce::AudioProcessorValueTreeState apvts { *this, nullptr, "PARAMS", Params::createParameterLayout() };
 
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DuoSynthAudioProcessor)

@@ -23,8 +23,18 @@ juce::AudioProcessorEditor* DuoSynthAudioProcessor::createEditor()
     return new juce::GenericAudioProcessorEditor (*this);
 }
 
-void DuoSynthAudioProcessor::getStateInformation (juce::MemoryBlock&) {}
-void DuoSynthAudioProcessor::setStateInformation (const void*, int) {}
+void DuoSynthAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    if (auto xml = apvts.copyState().createXml())
+        copyXmlToBinary (*xml, dest);
+}
+
+void DuoSynthAudioProcessor::setStateInformation (const void* data, int size)
+{
+    if (auto xml = getXmlFromBinary (data, size))
+        if (xml->hasTagName (apvts.state.getType()))
+            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+}
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
