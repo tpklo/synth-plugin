@@ -39,3 +39,22 @@ target_link_libraries(DuoSynth
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
+
+juce_add_console_app(DuoSynthTest PRODUCT_NAME "DuoSynthTest")
+
+target_sources(DuoSynthTest PRIVATE
+    Tests/RenderTest.cpp
+    Source/PluginProcessor.cpp)
+
+target_compile_definitions(DuoSynthTest PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_STANDALONE_APPLICATION=1)
+
+target_link_libraries(DuoSynthTest
+    PRIVATE
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
