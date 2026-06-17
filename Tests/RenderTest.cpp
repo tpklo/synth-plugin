@@ -109,6 +109,26 @@ int main()
         CHECK (rms (b) < 1.0e-4f, "voice silent after release completes");
     }
 
+    // Test 4: cutoff envelope makes onset brighter than the sustain tail
+    {
+        DuoSynthAudioProcessor p;
+        setParam (p, ParamID::osc1Wave, 0);      // saw (HF rich)
+        setParam (p, ParamID::osc2Level, 0.0f);  // single osc, simpler
+        setParam (p, ParamID::fltCutoff, 300.0f);// low base cutoff (dark)
+        setParam (p, ParamID::fltEnvAmt, 4.0f);  // +4 oct on attack
+        setParam (p, ParamID::fEnvA, 0.001f);    // instant attack
+        setParam (p, ParamID::fEnvD, 0.05f);     // fast decay
+        setParam (p, ParamID::fEnvS, 0.0f);      // collapse to base cutoff
+        setParam (p, ParamID::aEnvA, 0.001f);
+        setParam (p, ParamID::aEnvS, 1.0f);      // amp stays up so brightness change is the filter, not the VCA
+
+        auto sig = render (p, 57 /*A3*/, 256, 60); // ~0.35 s held
+        float onset = brightness (sig, 64, 1024);          // just after attack
+        float tail  = brightness (sig, (int) sig.size() - 2048, 1500); // long after decay
+        std::cout << "  onset=" << onset << " tail=" << tail << "\n";
+        CHECK (onset > tail * 1.3f, "cutoff envelope brightens onset vs tail");
+    }
+
     std::cout << (failures == 0 ? "ALL PASS\n" : "FAILURES\n");
     return failures;
 }
