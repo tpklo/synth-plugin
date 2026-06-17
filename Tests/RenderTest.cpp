@@ -1,4 +1,5 @@
 #include "../Source/PluginProcessor.h"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -69,6 +70,22 @@ static std::vector<float> renderWithRelease (DuoSynthAudioProcessor& p, int note
     return out;
 }
 
+// Render returning separate L and R.
+static void renderStereo (DuoSynthAudioProcessor& p, int note, int blockSize, int numBlocks,
+                          std::vector<float>& L, std::vector<float>& R, double sr = 44100.0)
+{
+    p.prepareToPlay (sr, blockSize);
+    juce::AudioBuffer<float> buf (2, blockSize);
+    for (int blk = 0; blk < numBlocks; ++blk)
+    {
+        buf.clear();
+        juce::MidiBuffer midi;
+        if (blk == 0) midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100), 0);
+        p.processBlock (buf, midi);
+        for (int i = 0; i < blockSize; ++i) { L.push_back (buf.getSample (0, i)); R.push_back (buf.getSample (1, i)); }
+    }
+}
+
 #define CHECK(cond, msg) do { if (!(cond)) { \
     std::cerr << "FAIL: " << (msg) << "  [" #cond "]\n"; ++failures; } \
     else std::cout << "ok: " << (msg) << "\n"; } while (0)
@@ -127,6 +144,20 @@ int main()
         float tail  = brightness (sig, (int) sig.size() - 2048, 1500); // long after decay
         std::cout << "  onset=" << onset << " tail=" << tail << "\n";
         CHECK (onset > tail * 1.3f, "cutoff envelope brightens onset vs tail");
+    }
+
+    // Test 5: unison with width produces a stereo-different signal
+    {
+        DuoSynthAudioProcessor p;
+        setParam (p, ParamID::uniVoices, 7.0f);
+        setParam (p, ParamID::uniDetune, 30.0f);
+        setParam (p, ParamID::uniWidth, 1.0f);
+        std::vector<float> L, R;
+        renderStereo (p, 60, 256, 24, L, R);
+        double diff = 0.0; for (size_t i = 0; i < L.size(); ++i) diff += std::abs (L[i] - R[i]);
+        diff /= (double) std::max<size_t> (1, L.size());
+        std::cout << "  L/R mean abs diff=" << diff << "\n";
+        CHECK (diff > 1.0e-3f, "unison width creates stereo spread (L != R)");
     }
 
     std::cout << (failures == 0 ? "ALL PASS\n" : "FAILURES\n");
