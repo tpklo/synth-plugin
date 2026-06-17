@@ -30,6 +30,9 @@ void DuoSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 {
     buffer.clear();
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
+
+    const float gainDb = apvts.getRawParameterValue (ParamID::masterGain)->load();
+    buffer.applyGain (juce::Decibels::decibelsToGain (gainDb, -60.0f));
 }
 
 juce::AudioProcessorEditor* DuoSynthAudioProcessor::createEditor()

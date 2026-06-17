@@ -160,6 +160,31 @@ int main()
         CHECK (diff > 1.0e-3f, "unison width creates stereo spread (L != R)");
     }
 
+    // Test 6: master gain attenuates output
+    {
+        DuoSynthAudioProcessor loud, quiet;
+        setParam (loud,  ParamID::masterGain, 0.0f);   // 0 dB
+        setParam (quiet, ParamID::masterGain, -40.0f); // -40 dB
+        auto sl = render (loud, 60, 256, 12);
+        auto sq = render (quiet, 60, 256, 12);
+        juce::AudioBuffer<float> bl (1, (int) sl.size()), bq (1, (int) sq.size());
+        for (int i = 0; i < (int) sl.size(); ++i) bl.setSample (0, i, sl[i]);
+        for (int i = 0; i < (int) sq.size(); ++i) bq.setSample (0, i, sq[i]);
+        CHECK (rms (bq) < rms (bl) * 0.2f, "master gain attenuates output");
+    }
+
+    // Test 7: state save/load round-trips a changed param
+    {
+        DuoSynthAudioProcessor a;
+        setParam (a, ParamID::fltCutoff, 5000.0f);
+        juce::MemoryBlock mb; a.getStateInformation (mb);
+
+        DuoSynthAudioProcessor b;
+        b.setStateInformation (mb.getData(), (int) mb.getSize());
+        float restored = b.apvts.getRawParameterValue (ParamID::fltCutoff)->load();
+        CHECK (std::abs (restored - 5000.0f) < 1.0f, "state save/load restores cutoff");
+    }
+
     std::cout << (failures == 0 ? "ALL PASS\n" : "FAILURES\n");
     return failures;
 }
