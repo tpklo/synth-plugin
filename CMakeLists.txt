@@ -24,13 +24,15 @@ juce_add_plugin(DuoSynth
     PRODUCT_NAME "DuoSynth")
 
 target_sources(DuoSynth PRIVATE
-    Source/PluginProcessor.cpp)
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp)
 
 target_compile_definitions(DuoSynth PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0)
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    DUOSYNTH_HAS_EDITOR=1)
 
 target_link_libraries(DuoSynth
     PRIVATE

@@ -36,6 +36,8 @@ public:
 
     juce::AudioProcessorValueTreeState apvts { *this, nullptr, "PARAMS", Params::createParameterLayout() };
 
+    juce::MidiKeyboardState keyboardState;
+
 private:
     juce::Synthesiser synth;
     static constexpr int kNumVoices = 8;

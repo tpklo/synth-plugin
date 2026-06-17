@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#if DUOSYNTH_HAS_EDITOR
+ #include "PluginEditor.h"
+#endif
 
 DuoSynthAudioProcessor::DuoSynthAudioProcessor()
     : AudioProcessor (BusesProperties()
@@ -29,6 +32,7 @@ bool DuoSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
 void DuoSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     buffer.clear();
+    keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 
     const float gainDb = apvts.getRawParameterValue (ParamID::masterGain)->load();
@@ -37,7 +41,11 @@ void DuoSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 
 juce::AudioProcessorEditor* DuoSynthAudioProcessor::createEditor()
 {
+#if DUOSYNTH_HAS_EDITOR
+    return new DuoSynthAudioProcessorEditor (*this);
+#else
     return new juce::GenericAudioProcessorEditor (*this);
+#endif
 }
 
 void DuoSynthAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
