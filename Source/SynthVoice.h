@@ -89,7 +89,38 @@ public:
     void link (juce::AudioProcessorValueTreeState& s)
     {
         apvts = &s;
-        get = [s = apvts] (const char* id) { return s->getRawParameterValue (id); };
+
+        // Resolve every parameter the voice reads ONCE, into raw atomic pointers.
+        pOsc1Wave  = s.getRawParameterValue (ParamID::osc1Wave);
+        pOsc1Oct   = s.getRawParameterValue (ParamID::osc1Oct);
+        pOsc1Semi  = s.getRawParameterValue (ParamID::osc1Semi);
+        pOsc1Fine  = s.getRawParameterValue (ParamID::osc1Fine);
+        pOsc1Level = s.getRawParameterValue (ParamID::osc1Level);
+
+        pOsc2Wave  = s.getRawParameterValue (ParamID::osc2Wave);
+        pOsc2Oct   = s.getRawParameterValue (ParamID::osc2Oct);
+        pOsc2Semi  = s.getRawParameterValue (ParamID::osc2Semi);
+        pOsc2Fine  = s.getRawParameterValue (ParamID::osc2Fine);
+        pOsc2Level = s.getRawParameterValue (ParamID::osc2Level);
+
+        pUniVoices = s.getRawParameterValue (ParamID::uniVoices);
+        pUniDetune = s.getRawParameterValue (ParamID::uniDetune);
+        pUniWidth  = s.getRawParameterValue (ParamID::uniWidth);
+
+        pFltCutoff = s.getRawParameterValue (ParamID::fltCutoff);
+        pFltReso   = s.getRawParameterValue (ParamID::fltReso);
+        pFltDrive  = s.getRawParameterValue (ParamID::fltDrive);
+        pFltEnvAmt = s.getRawParameterValue (ParamID::fltEnvAmt);
+
+        pFEnvA = s.getRawParameterValue (ParamID::fEnvA);
+        pFEnvD = s.getRawParameterValue (ParamID::fEnvD);
+        pFEnvS = s.getRawParameterValue (ParamID::fEnvS);
+        pFEnvR = s.getRawParameterValue (ParamID::fEnvR);
+
+        pAEnvA = s.getRawParameterValue (ParamID::aEnvA);
+        pAEnvD = s.getRawParameterValue (ParamID::aEnvD);
+        pAEnvS = s.getRawParameterValue (ParamID::aEnvS);
+        pAEnvR = s.getRawParameterValue (ParamID::aEnvR);
     }
 
     void prepare (double sr, int blockSize, int numChannels)
@@ -113,6 +144,7 @@ public:
         level = juce::jmax (0.05f, velocity);
         osc1.resetPhases();
         osc2.resetPhases();
+        filter.reset();
         updateEnvParams();
         ampEnv.noteOn();
         filterEnv.noteOn();
@@ -138,21 +170,23 @@ public:
 
     void renderNextBlock (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) override
     {
+        juce::ScopedNoDenormals noDenormals;
+
         if (! ampEnv.isActive() || apvts == nullptr)
             return;
 
         // --- read params once per block ---
-        const int   o1wave  = (int) get (ParamID::osc1Wave)->load();
-        const int   o2wave  = (int) get (ParamID::osc2Wave)->load();
-        const float o1level = get (ParamID::osc1Level)->load();
-        const float o2level = get (ParamID::osc2Level)->load();
-        const int   uniN    = (int) get (ParamID::uniVoices)->load();
-        const float uniDet  = get (ParamID::uniDetune)->load();
-        const float uniWid  = get (ParamID::uniWidth)->load();
-        const float cutoff0 = get (ParamID::fltCutoff)->load();
-        const float reso    = get (ParamID::fltReso)->load();
-        const float drive   = get (ParamID::fltDrive)->load();
-        const float envAmt  = get (ParamID::fltEnvAmt)->load();
+        const int   o1wave  = (int) pOsc1Wave->load();
+        const int   o2wave  = (int) pOsc2Wave->load();
+        const float o1level = pOsc1Level->load();
+        const float o2level = pOsc2Level->load();
+        const int   uniN    = (int) pUniVoices->load();
+        const float uniDet  = pUniDetune->load();
+        const float uniWid  = pUniWidth->load();
+        const float cutoff0 = pFltCutoff->load();
+        const float reso    = pFltReso->load();
+        const float drive   = pFltDrive->load();
+        const float envAmt  = pFltEnvAmt->load();
 
         updateEnvParams();
 
@@ -200,29 +234,60 @@ public:
 private:
     double freqFor (int oscIndex) const
     {
-        const char* octId  = oscIndex == 1 ? ParamID::osc1Oct  : ParamID::osc2Oct;
-        const char* semiId = oscIndex == 1 ? ParamID::osc1Semi : ParamID::osc2Semi;
-        const char* fineId = oscIndex == 1 ? ParamID::osc1Fine : ParamID::osc2Fine;
-        float semis = 12.0f * get (octId)->load()
-                    + get (semiId)->load()
-                    + get (fineId)->load() / 100.0f;
+        std::atomic<float>* octP  = (oscIndex == 1) ? pOsc1Oct  : pOsc2Oct;
+        std::atomic<float>* semiP = (oscIndex == 1) ? pOsc1Semi : pOsc2Semi;
+        std::atomic<float>* fineP = (oscIndex == 1) ? pOsc1Fine : pOsc2Fine;
+        float semis = 12.0f * octP->load()
+                    + semiP->load()
+                    + fineP->load() / 100.0f;
         return noteHz * std::pow (2.0, semis / 12.0);
     }
 
     void updateEnvParams()
     {
         juce::ADSR::Parameters a {
-            get (ParamID::aEnvA)->load(), get (ParamID::aEnvD)->load(),
-            get (ParamID::aEnvS)->load(), get (ParamID::aEnvR)->load() };
+            pAEnvA->load(), pAEnvD->load(),
+            pAEnvS->load(), pAEnvR->load() };
         ampEnv.setParameters (a);
         juce::ADSR::Parameters f {
-            get (ParamID::fEnvA)->load(), get (ParamID::fEnvD)->load(),
-            get (ParamID::fEnvS)->load(), get (ParamID::fEnvR)->load() };
+            pFEnvA->load(), pFEnvD->load(),
+            pFEnvS->load(), pFEnvR->load() };
         filterEnv.setParameters (f);
     }
 
     juce::AudioProcessorValueTreeState* apvts = nullptr;
-    std::function<std::atomic<float>* (const char*)> get;
+
+    // Cached APVTS atomic pointers (resolved once in link()).
+    std::atomic<float>* pOsc1Wave  = nullptr;
+    std::atomic<float>* pOsc1Oct   = nullptr;
+    std::atomic<float>* pOsc1Semi  = nullptr;
+    std::atomic<float>* pOsc1Fine  = nullptr;
+    std::atomic<float>* pOsc1Level = nullptr;
+
+    std::atomic<float>* pOsc2Wave  = nullptr;
+    std::atomic<float>* pOsc2Oct   = nullptr;
+    std::atomic<float>* pOsc2Semi  = nullptr;
+    std::atomic<float>* pOsc2Fine  = nullptr;
+    std::atomic<float>* pOsc2Level = nullptr;
+
+    std::atomic<float>* pUniVoices = nullptr;
+    std::atomic<float>* pUniDetune = nullptr;
+    std::atomic<float>* pUniWidth  = nullptr;
+
+    std::atomic<float>* pFltCutoff = nullptr;
+    std::atomic<float>* pFltReso   = nullptr;
+    std::atomic<float>* pFltDrive  = nullptr;
+    std::atomic<float>* pFltEnvAmt = nullptr;
+
+    std::atomic<float>* pFEnvA = nullptr;
+    std::atomic<float>* pFEnvD = nullptr;
+    std::atomic<float>* pFEnvS = nullptr;
+    std::atomic<float>* pFEnvR = nullptr;
+
+    std::atomic<float>* pAEnvA = nullptr;
+    std::atomic<float>* pAEnvD = nullptr;
+    std::atomic<float>* pAEnvS = nullptr;
+    std::atomic<float>* pAEnvR = nullptr;
 
     double sampleRate = 44100.0;
     double noteHz = 440.0;
