@@ -48,6 +48,27 @@ static float brightness (const std::vector<float>& x, int start, int len)
     return n > 0 ? (float) (sum / n) : 0.0f;
 }
 
+// Hold a note for holdBlocks, send note-off, then render releaseBlocks more.
+static std::vector<float> renderWithRelease (DuoSynthAudioProcessor& p, int note,
+                                             int blockSize, int holdBlocks, int releaseBlocks,
+                                             double sr = 44100.0)
+{
+    p.prepareToPlay (sr, blockSize);
+    juce::AudioBuffer<float> buf (2, blockSize);
+    std::vector<float> out;
+    int total = holdBlocks + releaseBlocks;
+    for (int blk = 0; blk < total; ++blk)
+    {
+        buf.clear();
+        juce::MidiBuffer midi;
+        if (blk == 0) midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100), 0);
+        if (blk == holdBlocks) midi.addEvent (juce::MidiMessage::noteOff (1, note), 0);
+        p.processBlock (buf, midi);
+        for (int i = 0; i < blockSize; ++i) out.push_back (buf.getSample (0, i));
+    }
+    return out;
+}
+
 #define CHECK(cond, msg) do { if (!(cond)) { \
     std::cerr << "FAIL: " << (msg) << "  [" #cond "]\n"; ++failures; } \
     else std::cout << "ok: " << (msg) << "\n"; } while (0)
@@ -73,6 +94,19 @@ int main()
         juce::AudioBuffer<float> b (1, (int) sig.size());
         for (int i = 0; i < (int) sig.size(); ++i) b.setSample (0, i, sig[i]);
         CHECK (rms (b) > 0.01f, "held note produces audible signal");
+    }
+
+    // Test 3: after note-off + release, output decays to ~silence
+    {
+        DuoSynthAudioProcessor p;
+        setParam (p, ParamID::aEnvR, 0.05f); // 50 ms release
+        // hold 0.2s, then ~0.5s after release (well past 50ms)
+        auto sig = renderWithRelease (p, 60, 256, 34, 90);
+        int tail = 256 * 20; // last ~115 ms
+        juce::AudioBuffer<float> b (1, tail);
+        int off = (int) sig.size() - tail;
+        for (int i = 0; i < tail; ++i) b.setSample (0, i, sig[off + i]);
+        CHECK (rms (b) < 1.0e-4f, "voice silent after release completes");
     }
 
     std::cout << (failures == 0 ? "ALL PASS\n" : "FAILURES\n");
