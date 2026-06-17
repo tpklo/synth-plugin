@@ -132,5 +132,18 @@ oscillator sync, preset browser, MPE, oversampling, GUI resize.
 ## Open defaults (chosen, override if wanted)
 
 - Project dir name: `synth-plugin`; plugin display name: `DuoSynth`.
-- Filter: `LadderFilter` mode **LPF24** (4-pole).
 - Voice count fixed at 8; unison max 7.
+
+## Implementation refinements (locked in the plan, same features)
+
+Decided while writing `docs/superpowers/plans/2026-06-17-duosynth.md`:
+
+- **Oscillators**: lightweight manual phase-accumulator instead of
+  `juce::dsp::Oscillator` — far less code for the 7-voice unison cluster.
+- **Filter**: `juce::dsp::StateVariableTPTFilter` (TPT SVF, 12 dB/oct LPF)
+  instead of `LadderFilter`, because it supports cheap **per-sample**
+  cutoff modulation — exactly what the cutoff envelope needs. `flt_drive`
+  becomes a `tanh` pre-gain (SVF has no drive); `flt_reso` 0–1 maps to SVF
+  resonance 0.707–10.
+
+Both are faithful to approach A and change no features.
